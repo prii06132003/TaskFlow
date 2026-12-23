@@ -1,0 +1,60 @@
+:root {
+  /* Color Palette */
+  --bg-canvas: #f5f7fb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-color: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --brand: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-soft: #eef2ff;
+
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: #fef2f2;
+
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
+  --success-text: #065f46;
+
+  /* Status Colors */
+  --pending-bg: #fef3c7;
+  --pending-text: #92400e;
+  --pending-accent: #d97706;
+
+  --progress-bg: #dbeafe;
+  --progress-text: #1e40af;
+  --progress-accent: #2563eb;
+
+  --completed-bg: #d1fae5;
+  --completed-text: #065f46;
+  --completed-accent: #059669;
+
+  /* Priority Colors */
+  --low-bg: #f1f5f9;
+  --low-text: #475569;
+
+  --medium-bg: #ffedd5;
+  --medium-text: #9a3412;
+
+  --high-bg: #ffe4e6;
+  --high-text: #9f1239;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.16);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
