@@ -17,7 +17,7 @@ const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 // Allow the React frontend (running on a different port) to call this API
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin: [CLIENT_URL, "http://localhost:5173", "http://localhost:5174"],
   })
 );
 

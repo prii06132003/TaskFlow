@@ -52,6 +52,11 @@ TaskFlow is a web-based task management application built using the MERN stack. 
 
 | Development | Nodemon |
 
+## Screenshots
+
+### Dashboard Overview
+
+![TaskFlow Dashboard](docs/screenshots/dashboard.png)
 
 
 ## Project Architecture
