@@ -32,12 +32,18 @@ function Dashboard() {
   const [stats, setStats] = useState(EMPTY_STATS);
 
   // Network & UI status
-  const [isLoading, setIsLoading] = useState(true);
+  const [isTasksLoading, setIsTasksLoading] = useState(true);
+  const [tasksError, setTasksError] = useState('');
+  const [isStatsLoading, setIsStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [apiStatus, setApiStatus] = useState('loading');
-  const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
+  const [statusError, setStatusError] = useState('');
+  const [statusRetry, setStatusRetry] = useState(null);
+  const [pendingStatusTaskId, setPendingStatusTaskId] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Filter & sort state (sent to backend API as query params)
   const [search, setSearch] = useState('');
@@ -46,6 +52,7 @@ function Dashboard() {
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [sortBy, setSortBy] = useState('newest');
   const [refreshTick, setRefreshTick] = useState(0);
+  const [statsRefreshTick, setStatsRefreshTick] = useState(0);
 
   // Modal state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -67,47 +74,76 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Load tasks + statistics from the REST API whenever filters or refreshTick change
+  // Load tasks independently whenever filters or refreshTick change
   useEffect(() => {
     let isCancelled = false;
 
-    async function loadDashboard() {
-      setIsLoading(true);
-      setErrorMessage('');
+    async function loadTasks() {
+      setIsTasksLoading(true);
+      setTasksError('');
 
       try {
-        const [taskList, taskStats] = await Promise.all([
-          fetchTasks({
-            search: debouncedSearch,
-            status: statusFilter,
-            priority: priorityFilter,
-            sort: sortBy,
-          }),
-          fetchTaskStats(),
-        ]);
-
+        const taskList = await fetchTasks({
+          search: debouncedSearch,
+          status: statusFilter,
+          priority: priorityFilter,
+          sort: sortBy,
+        });
         if (isCancelled) return;
         setTasks(taskList);
-        setStats(taskStats || EMPTY_STATS);
         setApiStatus('connected');
       } catch (error) {
         if (isCancelled) return;
-        setErrorMessage(error.message || 'Failed to load tasks from server.');
+        setTasksError(error.message || 'Failed to load tasks from server.');
         setApiStatus('error');
       } finally {
-        if (!isCancelled) setIsLoading(false);
+        if (!isCancelled) setIsTasksLoading(false);
       }
     }
 
-    loadDashboard();
+    loadTasks();
 
     return () => {
       isCancelled = true;
     };
   }, [debouncedSearch, statusFilter, priorityFilter, sortBy, refreshTick]);
 
+  // Load dashboard statistics independently from task filtering
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadStats() {
+      setIsStatsLoading(true);
+      setStatsError('');
+      try {
+        const taskStats = await fetchTaskStats();
+        if (isCancelled) return;
+        setStats(taskStats);
+      } catch (error) {
+        if (isCancelled) return;
+        setStatsError(error.message || 'Failed to load dashboard statistics.');
+      } finally {
+        if (!isCancelled) setIsStatsLoading(false);
+      }
+    }
+
+    loadStats();
+    return () => {
+      isCancelled = true;
+    };
+  }, [statsRefreshTick]);
+
   const refreshData = useCallback(() => {
     setRefreshTick((tick) => tick + 1);
+    setStatsRefreshTick((tick) => tick + 1);
+  }, []);
+
+  const retryTasks = useCallback(() => {
+    setRefreshTick((tick) => tick + 1);
+  }, []);
+
+  const retryStats = useCallback(() => {
+    setStatsRefreshTick((tick) => tick + 1);
   }, []);
 
   const hasActiveFilters =
@@ -128,6 +164,17 @@ function Dashboard() {
     setEditingTask(null);
   }
 
+  function openDeleteModal(task) {
+    setDeleteError('');
+    setTaskToDelete(task);
+  }
+
+  function closeDeleteModal() {
+    if (isDeleting) return;
+    setDeleteError('');
+    setTaskToDelete(null);
+  }
+
   async function handleSaveTask(payload) {
     setIsSubmitting(true);
     try {
@@ -146,20 +193,25 @@ function Dashboard() {
   }
 
   async function handleQuickStatusChange(taskToUpdate, nextStatus) {
-    setErrorMessage('');
+    setStatusError('');
+    setStatusRetry(null);
+    setPendingStatusTaskId(taskToUpdate._id);
     try {
       await updateTask(taskToUpdate._id, { status: nextStatus });
       setNotice(`Status updated to "${nextStatus}".`);
       refreshData();
     } catch (error) {
-      setErrorMessage(error.message || 'Could not update task status.');
+      setStatusError(error.message || 'Could not update task status.');
+      setStatusRetry({ task: taskToUpdate, nextStatus });
+    } finally {
+      setPendingStatusTaskId(null);
     }
   }
 
   async function handleConfirmDelete() {
     if (!taskToDelete) return;
     setIsDeleting(true);
-    setErrorMessage('');
+    setDeleteError('');
 
     try {
       await deleteTask(taskToDelete._id);
@@ -167,8 +219,7 @@ function Dashboard() {
       setNotice('Task deleted successfully.');
       refreshData();
     } catch (error) {
-      setTaskToDelete(null);
-      setErrorMessage(error.message || 'Could not delete task.');
+      setDeleteError(error.message || 'Could not delete task.');
     } finally {
       setIsDeleting(false);
     }
@@ -193,16 +244,26 @@ function Dashboard() {
           </div>
         )}
 
-        {errorMessage && (
+        {statusError && (
           <div className="alert alert-error alert-with-action" role="alert">
-            <span>{errorMessage}</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={refreshData}>
+            <span>{statusError}</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => statusRetry && handleQuickStatusChange(statusRetry.task, statusRetry.nextStatus)}
+              disabled={!statusRetry || pendingStatusTaskId !== null}
+            >
               Retry
             </button>
           </div>
         )}
 
-        <StatsCards stats={stats} />
+        <StatsCards
+          stats={stats}
+          isLoading={isStatsLoading}
+          errorMessage={statsError}
+          onRetry={retryStats}
+        />
 
         <TaskFilters
           search={search}
@@ -218,10 +279,13 @@ function Dashboard() {
 
         <TaskList
           tasks={tasks}
-          isLoading={isLoading}
+          isLoading={isTasksLoading}
+          errorMessage={tasksError}
+          onRetry={retryTasks}
+          pendingStatusTaskId={pendingStatusTaskId}
           hasActiveFilters={hasActiveFilters}
           onEdit={openEditModal}
-          onDelete={setTaskToDelete}
+          onDelete={openDeleteModal}
           onStatusChange={handleQuickStatusChange}
           onCreateTask={openCreateModal}
           onResetFilters={handleResetFilters}
@@ -245,7 +309,8 @@ function Dashboard() {
             : ''
         }
         isDeleting={isDeleting}
-        onCancel={() => setTaskToDelete(null)}
+        errorMessage={deleteError}
+        onCancel={closeDeleteModal}
         onConfirm={handleConfirmDelete}
       />
     </div>

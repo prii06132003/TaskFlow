@@ -3,6 +3,9 @@ import TaskCard from './TaskCard.jsx';
 function TaskList({
   tasks,
   isLoading = false,
+  errorMessage = '',
+  onRetry,
+  pendingStatusTaskId = null,
   hasActiveFilters,
   onEdit,
   onDelete,
@@ -30,6 +33,20 @@ function TaskList({
           ))}
         </div>
       </section>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <div className="empty-state" role="alert">
+        <h3 className="empty-title">Could not load tasks</h3>
+        <p className="empty-text">{errorMessage}</p>
+        {onRetry && (
+          <button type="button" className="btn btn-secondary" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -78,6 +95,7 @@ function TaskList({
             onEdit={onEdit}
             onDelete={onDelete}
             onStatusChange={onStatusChange}
+            isStatusPending={pendingStatusTaskId === task._id}
           />
         ))}
       </div>
