@@ -1,6 +1,6 @@
 import { formatDeadline, isTaskOverdue, toModifierClass } from '../utils/taskHelpers.js';
 
-function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
+function TaskCard({ task, onEdit, onDelete, onStatusChange, isStatusPending = false }) {
   const overdue = isTaskOverdue(task);
   const priorityClass = toModifierClass(task.priority);
   const statusClass = toModifierClass(task.status);
@@ -17,6 +17,7 @@ function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
           className={`status-select status-select--${statusClass}`}
           value={task.status}
           onChange={(e) => onStatusChange(task, e.target.value)}
+          disabled={isStatusPending}
           aria-label={`Change status for ${task.title}`}
         >
           <option value="Pending">Pending</option>

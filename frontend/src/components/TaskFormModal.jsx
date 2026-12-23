@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toDateInputValue } from '../utils/taskHelpers.js';
 
 const INITIAL_FORM = {
@@ -15,6 +15,8 @@ const INITIAL_FORM = {
 function TaskFormModal({ isOpen, task, isSubmitting = false, onClose, onSubmit }) {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [error, setError] = useState('');
+  const cardRef = useRef(null);
+  const previousFocusRef = useRef(null);
 
   const isEditMode = Boolean(task);
 
@@ -36,11 +38,48 @@ function TaskFormModal({ isOpen, task, isSubmitting = false, onClose, onSubmit }
     setError('');
   }, [isOpen, task]);
 
-  // Allow closing modal with Escape key
   useEffect(() => {
     if (!isOpen) return;
-    function handleKeyDown(e) {
-      if (e.key === 'Escape' && !isSubmitting) onClose();
+    previousFocusRef.current = document.activeElement;
+    const focusTimer = window.setTimeout(() => {
+      const firstControl = cardRef.current?.querySelector(
+        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])'
+      );
+      firstControl?.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(focusTimer);
+      previousFocusRef.current?.focus?.();
+    };
+  }, [isOpen]);
+
+  // Allow closing modal with Escape key and keep keyboard focus inside
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !isSubmitting) {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const controls = Array.from(cardRef.current?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ) || []);
+      if (controls.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -96,7 +135,7 @@ function TaskFormModal({ isOpen, task, isSubmitting = false, onClose, onSubmit }
       aria-labelledby="task-modal-title"
       onClick={() => !isSubmitting && onClose()}
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div ref={cardRef} className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <h2 id="task-modal-title" className="modal-title">
